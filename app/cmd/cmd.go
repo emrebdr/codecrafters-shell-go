@@ -13,6 +13,7 @@ type CmdType string
 
 const (
 	CmdExit CmdType = "exit"
+	CmdEcho CmdType = "echo"
 )
 
 type CmdManager struct{}
@@ -26,6 +27,10 @@ func (c *CmdManager) RunCommand(cmd string, params []string) error {
 	case CmdExit:
 		exitCmd := NewExitCmd()
 		return exitCmd.Run(params...)
+
+	case CmdEcho:
+		echoCmd := NewEchoCmd()
+		return echoCmd.Run(params...)
 
 	default:
 		fmt.Printf("%s: command not found\n", cmd)
