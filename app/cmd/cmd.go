@@ -5,7 +5,15 @@ import (
 	"strings"
 )
 
-type CMD string
+type Cmd interface {
+	Run(params ...string) error
+}
+
+type CmdType string
+
+const (
+	CmdExit CmdType = "exit"
+)
 
 type CmdManager struct{}
 
@@ -14,7 +22,11 @@ func NewCmdManager() *CmdManager {
 }
 
 func (c *CmdManager) RunCommand(cmd string, params []string) error {
-	switch CMD(cmd) {
+	switch CmdType(cmd) {
+	case CmdExit:
+		exitCmd := NewExitCmd()
+		return exitCmd.Run(params...)
+
 	default:
 		fmt.Printf("%s: command not found\n", cmd)
 		return nil
