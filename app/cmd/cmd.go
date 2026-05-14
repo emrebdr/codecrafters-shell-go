@@ -9,28 +9,47 @@ type Cmd interface {
 	Run(params ...string) error
 }
 
-type CmdType string
+type CmdEnum string
 
 const (
-	CmdExit CmdType = "exit"
-	CmdEcho CmdType = "echo"
+	CmdExit CmdEnum = "exit"
+	CmdEcho CmdEnum = "echo"
+	CmdType CmdEnum = "type"
 )
 
-type CmdManager struct{}
+type CmdManager struct {
+	cmdMapping map[CmdEnum]Cmd
+	cmdList    map[string]bool
+}
 
 func NewCmdManager() *CmdManager {
-	return &CmdManager{}
+	manager := &CmdManager{
+		cmdList: map[string]bool{
+			string(CmdExit): true,
+			string(CmdEcho): true,
+			string(CmdType): true,
+		},
+	}
+
+	manager.cmdMapping = map[CmdEnum]Cmd{
+		CmdExit: NewExitCmd(),
+		CmdEcho: NewEchoCmd(),
+		CmdType: NewTypeCmd(manager.cmdList),
+	}
+
+	return manager
 }
 
 func (c *CmdManager) RunCommand(cmd string, params []string) error {
-	switch CmdType(cmd) {
+	switch CmdEnum(cmd) {
 	case CmdExit:
-		exitCmd := NewExitCmd()
-		return exitCmd.Run(params...)
+		return c.cmdMapping[CmdExit].Run(params...)
 
 	case CmdEcho:
-		echoCmd := NewEchoCmd()
-		return echoCmd.Run(params...)
+		return c.cmdMapping[CmdEcho].Run(params...)
+
+	case CmdType:
+		return c.cmdMapping[CmdType].Run(params...)
 
 	default:
 		fmt.Printf("%s: command not found\n", cmd)
