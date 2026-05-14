@@ -20,6 +20,7 @@ const (
 	CmdEcho CmdEnum = "echo"
 	CmdType CmdEnum = "type"
 	CmdPwd  CmdEnum = "pwd"
+	CmdCd   CmdEnum = "cd"
 )
 
 type CmdManager struct {
@@ -34,6 +35,7 @@ func NewCmdManager() *CmdManager {
 			string(CmdEcho): true,
 			string(CmdType): true,
 			string(CmdPwd):  true,
+			string(CmdCd):   true,
 		},
 	}
 
@@ -42,6 +44,7 @@ func NewCmdManager() *CmdManager {
 		CmdEcho: NewEchoCmd(),
 		CmdType: NewTypeCmd(manager.cmdList),
 		CmdPwd:  NewPwdCmd(),
+		CmdCd:   NewCdCmd(),
 	}
 
 	return manager
@@ -60,6 +63,9 @@ func (c *CmdManager) RunCommand(cmd string, params []string) error {
 
 	case CmdPwd:
 		return c.cmdMapping[CmdPwd].Run(params...)
+
+	case CmdCd:
+		return c.cmdMapping[CmdCd].Run(params...)
 
 	default:
 		return c.runExternalCommandIfExists(cmd, params)
