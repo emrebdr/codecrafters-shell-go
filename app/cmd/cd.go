@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type CdCmd struct{}
@@ -20,7 +21,7 @@ func (c *CdCmd) Run(params ...string) error {
 	}
 
 	path := params[0]
-	absPath, err := filepath.Abs(path)
+	absPath, err := c.getAbsolutePath(path)
 	if err != nil {
 		return err
 	}
@@ -41,4 +42,25 @@ func (c *CdCmd) Run(params ...string) error {
 	}
 
 	return nil
+}
+
+func (c *CdCmd) getAbsolutePath(path string) (string, error) {
+	if !strings.Contains(path, "~") {
+		return filepath.Abs(path)
+	}
+
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+
+	index := strings.LastIndex(path, "~")
+	if index == -1 {
+		return homeDir, nil
+	}
+
+	after := path[index+1:]
+	absPath := filepath.Join(homeDir, after)
+
+	return absPath, nil
 }
