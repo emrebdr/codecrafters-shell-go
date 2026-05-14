@@ -2,8 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
+
+	"github.com/codecrafters-io/shell-starter-go/app/libs"
 )
 
 type TypeCmd struct {
@@ -46,26 +46,11 @@ func (t *TypeCmd) searchInBuiltInCmd(cmd string) string {
 }
 
 func (t *TypeCmd) searchInExecutables(cmd string) string {
-	path, err := exec.LookPath(cmd)
-	if err != nil {
-		// Command not found.
-		return ""
-	}
+	path := libs.SearchInExecutables(cmd)
 
-	if t.hasCmdExecutePermission(path) {
+	if path != "" {
 		return fmt.Sprintf("%s is %s", cmd, path)
 	}
 
 	return ""
-}
-
-func (t *TypeCmd) hasCmdExecutePermission(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil {
-		return false
-	}
-
-	mode := info.Mode()
-
-	return mode&0111 != 0
 }

@@ -2,7 +2,11 @@ package cmd
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
 	"strings"
+
+	"github.com/codecrafters-io/shell-starter-go/app/libs"
 )
 
 type Cmd interface {
@@ -52,8 +56,7 @@ func (c *CmdManager) RunCommand(cmd string, params []string) error {
 		return c.cmdMapping[CmdType].Run(params...)
 
 	default:
-		fmt.Printf("%s: command not found\n", cmd)
-		return nil
+		return c.runExternalCommandIfExists(cmd, params)
 	}
 }
 
@@ -66,4 +69,22 @@ func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, err
 	cmdParts := strings.Split(cmdString, " ")
 
 	return cmdParts[0], cmdParts[1:], nil
+}
+
+func (c *CmdManager) runExternalCommandIfExists(cmdString string, params []string) error {
+	cmdPath := libs.SearchInExecutables(cmdString)
+	if cmdPath == "" {
+		fmt.Printf("%s: command not found\n", cmdString)
+		return nil
+	}
+
+	cmd := exec.Command(cmdString, params...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+
+	return nil
 }
