@@ -5,7 +5,9 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/chzyer/readline"
 	"github.com/codecrafters-io/shell-starter-go/app/completer"
@@ -132,16 +134,49 @@ func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, *os
 }
 
 func (c *CmdManager) PrepareAutoCompleter() *completer.CustomAutoCompleter {
-	commandList := []readline.PrefixCompleterInterface{}
-
-	for command, _ := range c.cmdList {
-		commandList = append(commandList, readline.PcItem(command))
-	}
+	commandList := slices.Concat(
+		c.bindBuiltInCommandsForAutoCompleter(),
+		c.bindExternalCommandsForAutoCompleter(),
+	)
 
 	autoCompleter := readline.NewPrefixCompleter(commandList...)
 	customAutoCompleter := completer.NewCustomAutoCompleter(autoCompleter)
 
 	return customAutoCompleter
+}
+
+func (c *CmdManager) bindBuiltInCommandsForAutoCompleter() []readline.PrefixCompleterInterface {
+	commandList := []readline.PrefixCompleterInterface{}
+
+	for command := range c.cmdList {
+		commandList = append(commandList, readline.PcItem(command))
+	}
+
+	return commandList
+}
+
+func (c *CmdManager) bindExternalCommandsForAutoCompleter() []readline.PrefixCompleterInterface {
+	commandList := []readline.PrefixCompleterInterface{}
+
+	for path := range strings.SplitSeq(os.Getenv("PATH"), ":") {
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			continue
+		}
+
+		for _, entry := range entries {
+			if _, ok := c.cmdList[entry.Name()]; ok {
+				continue
+			}
+
+			binPath := filepath.Join(path, entry.Name())
+			if libs.HasCmdExecutePermission(binPath) {
+				commandList = append(commandList, readline.PcItem(entry.Name()))
+			}
+		}
+	}
+
+	return commandList
 }
 
 func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.File, errorPath *os.File, params []string) error {
