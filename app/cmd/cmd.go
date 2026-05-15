@@ -147,7 +147,16 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 }
 
 func (c *CmdManager) determineOutputPath(cmdParts []string) (*os.File, int) {
-	output := os.Stdout
+	output, index := c.determineWriteOnlyOutputFile(cmdParts)
+	if index == -1 {
+		output, index = c.determineAppendOnlyOutputFile(cmdParts)
+	}
+
+	return output, index
+}
+
+func (c *CmdManager) determineWriteOnlyOutputFile(cmdParts []string) (*os.File, int) {
+	outputFile := os.Stdout
 
 	index := slices.Index(cmdParts, ">")
 	if index == -1 {
@@ -157,47 +166,96 @@ func (c *CmdManager) determineOutputPath(cmdParts []string) (*os.File, int) {
 	if index != -1 {
 		path := cmdParts[index+1]
 
-		file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0666)
 		if err != nil {
-			return output, index
+			return outputFile, index
 		}
 
-		output = file
+		outputFile = file
 	}
 
-	return output, index
+	return outputFile, index
 }
 
-func (c *CmdManager) determineErrorPath(cmdParts []string) (*os.File, int) {
-	errorPath := os.Stderr
+func (c *CmdManager) determineAppendOnlyOutputFile(cmdParts []string) (*os.File, int) {
+	outputFile := os.Stdout
 
-	index := slices.Index(cmdParts, "2>")
+	index := slices.Index(cmdParts, ">>")
+	if index == -1 {
+		index = slices.Index(cmdParts, "1>>")
+	}
+
 	if index != -1 {
 		path := cmdParts[index+1]
 
 		file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 		if err != nil {
-			return errorPath, index
+			return outputFile, index
 		}
 
-		errorPath = file
+		outputFile = file
 	}
 
-	return errorPath, index
+	return outputFile, index
+}
+
+func (c *CmdManager) determineErrorPath(cmdParts []string) (*os.File, int) {
+	errorFile, index := c.determineWriteOnlyErrorFile(cmdParts)
+	if index == -1 {
+		errorFile, index = c.determineAppendOnlyErrorFile(cmdParts)
+	}
+
+	return errorFile, index
+}
+
+func (c *CmdManager) determineWriteOnlyErrorFile(cmdParts []string) (*os.File, int) {
+	errorFile := os.Stderr
+
+	index := slices.Index(cmdParts, "2>")
+	if index != -1 {
+		path := cmdParts[index+1]
+
+		file, err := os.OpenFile(path, os.O_TRUNC|os.O_CREATE|os.O_WRONLY, 0666)
+		if err != nil {
+			return errorFile, index
+		}
+
+		errorFile = file
+	}
+
+	return errorFile, index
+}
+
+func (c *CmdManager) determineAppendOnlyErrorFile(cmdParts []string) (*os.File, int) {
+	errorFile := os.Stderr
+
+	index := slices.Index(cmdParts, "2>>")
+	if index != -1 {
+		path := cmdParts[index+1]
+
+		file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		if err != nil {
+			return errorFile, index
+		}
+
+		errorFile = file
+	}
+
+	return errorFile, index
 }
 
 func (c *CmdManager) writeOutput(res string, output *os.File) error {
 	if res != "" {
 		res = fmt.Sprintf("%s\n", res)
 	}
-	_, err := output.Write([]byte(res))
+	_, err := output.WriteString(res)
 
 	return err
 }
 
 func (c *CmdManager) writeError(cmdErr error, errorPath *os.File) error {
 	output := fmt.Sprintf("%s\n", cmdErr.Error())
-	_, err := errorPath.Write([]byte(output))
+	_, err := errorPath.WriteString(output)
 
 	return err
 }
