@@ -23,6 +23,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Error initializing readline:", err)
 		os.Exit(1)
 	}
+	autoCompleter.SetTerminal(rl.Terminal)
 
 	for {
 		commandString, err := rl.Readline()
