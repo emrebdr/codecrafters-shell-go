@@ -14,16 +14,16 @@ func NewCdCmd() *CdCmd {
 	return &CdCmd{}
 }
 
-func (c *CdCmd) Run(params ...string) error {
+func (c *CdCmd) Run(params ...string) (string, error) {
 	if len(params) == 0 {
 		// TODO: move user to home directory
-		return nil
+		return "", nil
 	}
 
 	path := params[0]
 	absPath, err := c.getAbsolutePath(path)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	_, err = os.Stat(absPath)
@@ -31,17 +31,17 @@ func (c *CdCmd) Run(params ...string) error {
 		if errors.Is(err, os.ErrNotExist) {
 			fmt.Printf("cd: %s: No such file or directory\n", path)
 
-			return nil
+			return "", nil
 		}
 
-		return err
+		return "", err
 	}
 
 	if err := os.Chdir(absPath); err != nil {
-		return err
+		return "", err
 	}
 
-	return nil
+	return "", nil
 }
 
 func (c *CdCmd) getAbsolutePath(path string) (string, error) {

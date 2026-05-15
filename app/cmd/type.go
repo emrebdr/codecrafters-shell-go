@@ -16,23 +16,19 @@ func NewTypeCmd(cmdList map[string]bool) *TypeCmd {
 	}
 }
 
-func (t *TypeCmd) Run(params ...string) error {
+func (t *TypeCmd) Run(params ...string) (string, error) {
 	// TODO: check params is valid or not!
 	paramCmd := params[0]
 
 	if val := t.searchInBuiltInCmd(paramCmd); val != "" {
-		fmt.Println(val)
-		return nil
+		return val, nil
 	}
 
 	if val := t.searchInExecutables(paramCmd); val != "" {
-		fmt.Println(val)
-		return nil
+		return val, nil
 	}
 
-	fmt.Printf("%s: not found\n", paramCmd)
-
-	return nil
+	return fmt.Sprintf("%s: not found", paramCmd), nil
 }
 
 func (t *TypeCmd) searchInBuiltInCmd(cmd string) string {

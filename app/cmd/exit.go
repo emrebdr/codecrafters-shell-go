@@ -8,8 +8,8 @@ func NewExitCmd() *ExitCmd {
 	return &ExitCmd{}
 }
 
-func (e *ExitCmd) Run(params ...string) error {
+func (e *ExitCmd) Run(params ...string) (string, error) {
 	os.Exit(0)
 
-	return nil
+	return "", nil
 }

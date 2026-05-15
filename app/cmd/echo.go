@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -11,9 +10,8 @@ func NewEchoCmd() *EchoCmd {
 	return &EchoCmd{}
 }
 
-func (e *EchoCmd) Run(params ...string) error {
+func (e *EchoCmd) Run(params ...string) (string, error) {
 	result := strings.Join(params, " ")
-	fmt.Println(result)
 
-	return nil
+	return result, nil
 }
