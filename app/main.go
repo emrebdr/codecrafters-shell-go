@@ -20,13 +20,13 @@ func main() {
 			os.Exit(1)
 		}
 
-		command, params, output, err := cmdManager.ParseCommandString(commandString)
+		command, params, output, errorPath, err := cmdManager.ParseCommandString(commandString)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error parsing input:", err)
 			os.Exit(1)
 		}
 
-		err = cmdManager.RunCommand(command, output, params)
+		err = cmdManager.RunCommand(command, output, errorPath, params)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error running command:", err)
 			os.Exit(1)

@@ -28,7 +28,7 @@ func (t *TypeCmd) Run(params ...string) (string, error) {
 		return val, nil
 	}
 
-	return fmt.Sprintf("%s: not found", paramCmd), nil
+	return "", fmt.Errorf("%s: not found", paramCmd)
 }
 
 func (t *TypeCmd) searchInBuiltInCmd(cmd string) string {

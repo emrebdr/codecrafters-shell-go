@@ -29,9 +29,7 @@ func (c *CdCmd) Run(params ...string) (string, error) {
 	_, err = os.Stat(absPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			fmt.Printf("cd: %s: No such file or directory\n", path)
-
-			return "", nil
+			return "", fmt.Errorf("cd: %s: No such file or directory", path)
 		}
 
 		return "", err
