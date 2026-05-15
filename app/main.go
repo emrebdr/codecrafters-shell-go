@@ -1,20 +1,31 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 
+	"github.com/chzyer/readline"
 	"github.com/codecrafters-io/shell-starter-go/app/cmd"
 )
 
 func main() {
 	cmdManager := cmd.NewCmdManager()
+	autoCompleter := cmdManager.PrepareAutoCompleter()
+
+	rlConfig := &readline.Config{
+		Prompt:          "$ ",
+		InterruptPrompt: "^C",
+		AutoComplete:    autoCompleter,
+	}
+
+	rl, err := readline.NewEx(rlConfig)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error initializing readline:", err)
+		os.Exit(1)
+	}
 
 	for {
-		fmt.Print("$ ")
-
-		commandString, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		commandString, err := rl.Readline()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error reading input:", err)
 			os.Exit(1)

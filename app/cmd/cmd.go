@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 
+	"github.com/chzyer/readline"
 	"github.com/codecrafters-io/shell-starter-go/app/libs"
 	"github.com/google/shlex"
 )
@@ -127,6 +128,17 @@ func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, *os
 	}
 
 	return cmdParts[0], cmdParts[1:], output, errorPath, nil
+}
+
+func (c *CmdManager) PrepareAutoCompleter() readline.AutoCompleter {
+	commandList := []readline.PrefixCompleterInterface{}
+
+	for command, _ := range c.cmdList {
+		commandList = append(commandList, readline.PcItem(command))
+	}
+
+	autoCompleter := readline.NewPrefixCompleter(commandList...)
+	return autoCompleter
 }
 
 func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.File, errorPath *os.File, params []string) error {
