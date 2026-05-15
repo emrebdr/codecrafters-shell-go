@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"strings"
 
 	"github.com/codecrafters-io/shell-starter-go/app/libs"
+	"github.com/google/shlex"
 )
 
 type Cmd interface {
@@ -77,8 +77,10 @@ func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, err
 		return "", nil, fmt.Errorf("invalid command string")
 	}
 
-	cmdString = strings.TrimSpace(cmdString)
-	cmdParts := strings.Split(cmdString, " ")
+	cmdParts, err := shlex.Split(cmdString)
+	if err != nil {
+		return "", nil, fmt.Errorf("invalid command string with err: %w", err)
+	}
 
 	return cmdParts[0], cmdParts[1:], nil
 }
