@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/chzyer/readline"
@@ -138,25 +139,32 @@ func (c *CmdManager) PrepareAutoCompleter() *completer.CustomAutoCompleter {
 		c.bindBuiltInCommandsForAutoCompleter(),
 		c.bindExternalCommandsForAutoCompleter(),
 	)
+	sort.Strings(commandList)
 
-	autoCompleter := readline.NewPrefixCompleter(commandList...)
+	commands := []readline.PrefixCompleterInterface{}
+
+	for _, cmd := range commandList {
+		commands = append(commands, readline.PcItem(cmd))
+	}
+
+	autoCompleter := readline.NewPrefixCompleter(commands...)
 	customAutoCompleter := completer.NewCustomAutoCompleter(autoCompleter)
 
 	return customAutoCompleter
 }
 
-func (c *CmdManager) bindBuiltInCommandsForAutoCompleter() []readline.PrefixCompleterInterface {
-	commandList := []readline.PrefixCompleterInterface{}
+func (c *CmdManager) bindBuiltInCommandsForAutoCompleter() []string {
+	commandList := []string{}
 
 	for command := range c.cmdList {
-		commandList = append(commandList, readline.PcItem(command))
+		commandList = append(commandList, command)
 	}
 
 	return commandList
 }
 
-func (c *CmdManager) bindExternalCommandsForAutoCompleter() []readline.PrefixCompleterInterface {
-	commandList := []readline.PrefixCompleterInterface{}
+func (c *CmdManager) bindExternalCommandsForAutoCompleter() []string {
+	commandList := []string{}
 
 	for path := range strings.SplitSeq(os.Getenv("PATH"), ":") {
 		entries, err := os.ReadDir(path)
@@ -171,7 +179,7 @@ func (c *CmdManager) bindExternalCommandsForAutoCompleter() []readline.PrefixCom
 
 			binPath := filepath.Join(path, entry.Name())
 			if libs.HasCmdExecutePermission(binPath) {
-				commandList = append(commandList, readline.PcItem(entry.Name()))
+				commandList = append(commandList, entry.Name())
 			}
 		}
 	}
