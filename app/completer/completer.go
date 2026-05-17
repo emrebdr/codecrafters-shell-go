@@ -3,6 +3,7 @@ package completer
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/chzyer/readline"
 )
@@ -44,8 +45,19 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		return results, offset
 	}
 
-	c.tabPressCount += 1
+	var matches []string
+	for _, r := range results {
+		matches = append(matches, input+string(r))
+	}
 
+	lcp := c.findLongestCommonPrefix(matches)
+	if len(lcp) > len(input) {
+		suffix := lcp[len(input):]
+
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	c.tabPressCount += 1
 	if c.tabPressCount == 1 {
 		c.terminal.Bell()
 
@@ -53,25 +65,38 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	}
 
 	fmt.Println()
-
-	var matches []string
-	for _, r := range results {
-		matches = append(matches, input+string(r))
-	}
-
 	sort.Strings(matches)
 
 	for _, m := range matches {
 		fmt.Printf("%s  ", m)
 	}
 
-	fmt.Printf("\n$ %s", input)
-
 	c.tabPressCount = 0
+	fmt.Printf("\n$ %s", input)
 
 	return nil, 0
 }
 
 func (c *CustomAutoCompleter) SetTerminal(terminal *readline.Terminal) {
 	c.terminal = terminal
+}
+
+func (c *CustomAutoCompleter) findLongestCommonPrefix(strs []string) string {
+	if len(strs) == 0 {
+		return ""
+	}
+
+	prefix := strs[0]
+
+	for _, str := range strs[1:] {
+		for !strings.HasPrefix(str, prefix) {
+			prefix = prefix[:len(prefix)-1]
+
+			if prefix == "" {
+				return ""
+			}
+		}
+	}
+
+	return prefix
 }
