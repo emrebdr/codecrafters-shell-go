@@ -111,6 +111,13 @@ func (c *CustomAutoCompleter) parameterCompletion(input, param string) ([][]rune
 		base = ""
 	}
 
+	stat, err := os.Stat(param)
+	if err == nil && stat.IsDir() && input[len(input)-1] != '/' {
+		suffix := "/"
+
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		return nil, 0
