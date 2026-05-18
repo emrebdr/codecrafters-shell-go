@@ -102,6 +102,14 @@ func (c *CmdManager) RunCommand(cmd string, output *os.File, errorPath *os.File,
 
 		return c.writeOutput(res, output)
 
+	case CmdComplete:
+		res, err := c.cmdMapping[CmdComplete].Run(params...)
+		if err != nil {
+			return c.writeError(err, errorPath)
+		}
+
+		return c.writeOutput(res, output)
+
 	default:
 		err := c.runExternalCommandIfExists(cmd, output, errorPath, params)
 		if err != nil {
