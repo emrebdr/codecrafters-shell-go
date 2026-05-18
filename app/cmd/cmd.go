@@ -23,11 +23,12 @@ type Cmd interface {
 type CmdEnum string
 
 const (
-	CmdExit CmdEnum = "exit"
-	CmdEcho CmdEnum = "echo"
-	CmdType CmdEnum = "type"
-	CmdPwd  CmdEnum = "pwd"
-	CmdCd   CmdEnum = "cd"
+	CmdExit     CmdEnum = "exit"
+	CmdEcho     CmdEnum = "echo"
+	CmdType     CmdEnum = "type"
+	CmdPwd      CmdEnum = "pwd"
+	CmdCd       CmdEnum = "cd"
+	CmdComplete CmdEnum = "complete"
 )
 
 type CmdManager struct {
@@ -38,20 +39,22 @@ type CmdManager struct {
 func NewCmdManager() *CmdManager {
 	manager := &CmdManager{
 		cmdList: map[string]bool{
-			string(CmdExit): true,
-			string(CmdEcho): true,
-			string(CmdType): true,
-			string(CmdPwd):  true,
-			string(CmdCd):   true,
+			string(CmdExit):     true,
+			string(CmdEcho):     true,
+			string(CmdType):     true,
+			string(CmdPwd):      true,
+			string(CmdCd):       true,
+			string(CmdComplete): true,
 		},
 	}
 
 	manager.cmdMapping = map[CmdEnum]Cmd{
-		CmdExit: NewExitCmd(),
-		CmdEcho: NewEchoCmd(),
-		CmdType: NewTypeCmd(manager.cmdList),
-		CmdPwd:  NewPwdCmd(),
-		CmdCd:   NewCdCmd(),
+		CmdExit:     NewExitCmd(),
+		CmdEcho:     NewEchoCmd(),
+		CmdType:     NewTypeCmd(manager.cmdList),
+		CmdPwd:      NewPwdCmd(),
+		CmdCd:       NewCdCmd(),
+		CmdComplete: NewCompleteCmd(),
 	}
 
 	return manager
