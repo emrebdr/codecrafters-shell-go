@@ -148,6 +148,13 @@ func (c *CustomAutoCompleter) parameterCompletion(input, param string) ([][]rune
 		return [][]rune{[]rune(suffix)}, 0
 	}
 
+	lcp := c.findLongestCommonPrefix(matchesStr)
+	if len(lcp) > len(param) {
+		suffix := lcp[len(param):]
+
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
 	c.tabPressCount += 1
 
 	if c.tabPressCount == 1 {
