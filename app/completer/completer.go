@@ -125,6 +125,7 @@ func (c *CustomAutoCompleter) parameterCompletion(param string) ([][]rune, int) 
 		}
 	}
 
+	c.terminal.Bell()
 	return nil, 0
 }
 
