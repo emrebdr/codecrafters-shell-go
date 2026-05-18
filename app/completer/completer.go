@@ -32,7 +32,7 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 		c.lastInput = input
 	}
 
-	parts := strings.Split(strings.TrimSpace(input), " ")
+	parts := strings.Split(input, " ")
 	if len(parts) > 1 {
 		lastParam := parts[len(parts)-1]
 
@@ -100,7 +100,9 @@ func (c *CustomAutoCompleter) parameterCompletion(param string) ([][]rune, int) 
 	}
 
 	base := filepath.Base(param)
-	if param[len(param)-1] == '/' {
+	if param == "" {
+		base = ""
+	} else if param[len(param)-1] == '/' {
 		base = ""
 	}
 
