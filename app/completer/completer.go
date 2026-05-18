@@ -2,6 +2,7 @@ package completer
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -28,6 +29,13 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	if input != c.lastInput {
 		c.tabPressCount = 0
 		c.lastInput = input
+	}
+
+	parts := strings.Split(strings.TrimSpace(input), " ")
+	if len(parts) > 1 {
+		lastParam := parts[len(parts)-1]
+
+		return c.fileCompletion(lastParam)
 	}
 
 	results, offset := c.autoCompleter.Do(line, pos)
@@ -79,6 +87,22 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 
 func (c *CustomAutoCompleter) SetTerminal(terminal *readline.Terminal) {
 	c.terminal = terminal
+}
+
+func (c *CustomAutoCompleter) fileCompletion(param string) ([][]rune, int) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		return nil, 0
+	}
+
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), param) {
+			suffix := fmt.Sprintf("%s ", entry.Name()[len(param):])
+			return [][]rune{[]rune(suffix)}, 0
+		}
+	}
+
+	return nil, 0
 }
 
 func (c *CustomAutoCompleter) findLongestCommonPrefix(strs []string) string {
