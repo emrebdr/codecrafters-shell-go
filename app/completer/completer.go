@@ -3,6 +3,7 @@ package completer
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -35,7 +36,7 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	if len(parts) > 1 {
 		lastParam := parts[len(parts)-1]
 
-		return c.fileCompletion(lastParam)
+		return c.parameterCompletion(lastParam)
 	}
 
 	results, offset := c.autoCompleter.Do(line, pos)
@@ -89,15 +90,35 @@ func (c *CustomAutoCompleter) SetTerminal(terminal *readline.Terminal) {
 	c.terminal = terminal
 }
 
-func (c *CustomAutoCompleter) fileCompletion(param string) ([][]rune, int) {
-	entries, err := os.ReadDir(".")
+func (c *CustomAutoCompleter) parameterCompletion(param string) ([][]rune, int) {
+	path := param
+
+	if fi, err := os.Stat(param); err == nil && fi.IsDir() {
+		path = param
+	} else {
+		path = filepath.Dir(param)
+	}
+
+	base := filepath.Base(param)
+	if param[len(param)-1] == '/' {
+		base = ""
+	}
+
+	entries, err := os.ReadDir(path)
 	if err != nil {
 		return nil, 0
 	}
 
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), param) {
-			suffix := fmt.Sprintf("%s ", entry.Name()[len(param):])
+		if strings.HasPrefix(entry.Name(), base) {
+			suffix := fmt.Sprintf("%s", entry.Name()[len(base):])
+
+			if entry.IsDir() {
+				suffix += "/"
+			} else {
+				suffix += " "
+			}
+
 			return [][]rune{[]rune(suffix)}, 0
 		}
 	}
