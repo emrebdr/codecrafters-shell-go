@@ -58,6 +58,7 @@ func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
 	parts := strings.Fields(input)
 
 	if len(parts) == 0 {
+		c.tabPressCount = 0
 		return nil, 0
 	}
 
@@ -87,6 +88,7 @@ func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
 
 	out, err := exec.Command(path, cmdName, currentWord, prevWord).Output()
 	if err != nil {
+		c.tabPressCount = 0
 		c.terminal.Bell()
 		return nil, 0
 	}
@@ -97,10 +99,33 @@ func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
 		c.terminal.Bell()
 		return nil, 0
 	}
+	matches := strings.Fields(completion)
 
-	suffix := completion[len(currentWord):] + " "
+	c.tabPressCount += 1
 
-	return [][]rune{[]rune(suffix)}, 0
+	if len(matches) == 1 {
+		c.tabPressCount = 0
+		suffix := completion[len(currentWord):] + " "
+
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	if c.tabPressCount == 1 {
+		c.terminal.Bell()
+		return nil, 0
+	}
+
+	fmt.Println()
+	sort.Strings(matches)
+
+	for _, m := range matches {
+		fmt.Printf("%s  ", m)
+	}
+
+	c.tabPressCount = 0
+	fmt.Printf("\n$ %s", input)
+
+	return nil, 0
 }
 
 func (c *CustomAutoCompleter) commandCompletion(line []rune, pos int) ([][]rune, int) {
