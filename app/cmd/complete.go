@@ -16,12 +16,33 @@ func NewCompleteCmd() *CompleteCmd {
 
 func (c *CompleteCmd) Run(params ...string) (string, error) {
 	if len(params) >= 2 && params[0] == "-p" {
-		command := params[1]
-
-		return fmt.Sprintf("complete: %s: no completion specification", command), nil
+		return c.printCmd(params...)
+	} else if len(params) >= 2 && params[0] == "-C" {
+		return c.completeCmd(params...)
 	}
 
 	return "", nil
+}
+
+func (c *CompleteCmd) completeCmd(params ...string) (string, error) {
+	if len(params) != 3 {
+		return "", fmt.Errorf("invalid complete command usage")
+	}
+
+	path, cmd := params[1], params[2]
+	c.completions[cmd] = path
+
+	return "", nil
+}
+
+func (c *CompleteCmd) printCmd(params ...string) (string, error) {
+	command := params[1]
+
+	if path, ok := c.completions[command]; ok {
+		return fmt.Sprintf("complete -C '%s' %s", path, command), nil
+	}
+
+	return fmt.Sprintf("complete: %s: no completion specification", command), nil
 }
 
 func (c *CompleteCmd) removeCompletion(params ...string) (string, error) {
