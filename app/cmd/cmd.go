@@ -29,6 +29,7 @@ const (
 	CmdPwd      CmdEnum = "pwd"
 	CmdCd       CmdEnum = "cd"
 	CmdComplete CmdEnum = "complete"
+	CmdJobs     CmdEnum = "jobs"
 )
 
 type CmdManager struct {
@@ -46,6 +47,7 @@ func NewCmdManager() *CmdManager {
 			string(CmdPwd):      true,
 			string(CmdCd):       true,
 			string(CmdComplete): true,
+			string(CmdJobs):     true,
 		},
 	}
 
@@ -59,6 +61,7 @@ func NewCmdManager() *CmdManager {
 		CmdPwd:      NewPwdCmd(),
 		CmdCd:       NewCdCmd(),
 		CmdComplete: completeCmd,
+		CmdJobs:     NewJobsCmd(),
 	}
 
 	return manager
@@ -68,51 +71,38 @@ func (c *CmdManager) RunCommand(cmd string, output *os.File, errorPath *os.File,
 	switch CmdEnum(cmd) {
 	case CmdExit:
 		res, err := c.cmdMapping[CmdExit].Run(params...)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
 
-		return c.writeOutput(res, output)
+		return c.write(res, err, output, errorPath)
 
 	case CmdEcho:
 		res, err := c.cmdMapping[CmdEcho].Run(params...)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
 
-		return c.writeOutput(res, output)
+		return c.write(res, err, output, errorPath)
 
 	case CmdType:
 		res, err := c.cmdMapping[CmdType].Run(params...)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
 
-		return c.writeOutput(res, output)
+		return c.write(res, err, output, errorPath)
 
 	case CmdPwd:
 		res, err := c.cmdMapping[CmdPwd].Run(params...)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
 
-		return c.writeOutput(res, output)
+		return c.write(res, err, output, errorPath)
 
 	case CmdCd:
 		res, err := c.cmdMapping[CmdCd].Run(params...)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
 
-		return c.writeOutput(res, output)
+		return c.write(res, err, output, errorPath)
 
 	case CmdComplete:
 		res, err := c.cmdMapping[CmdComplete].Run(params...)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
 
-		return c.writeOutput(res, output)
+		return c.write(res, err, output, errorPath)
+
+	case CmdJobs:
+		res, err := c.cmdMapping[CmdJobs].Run(params...)
+
+		return c.write(res, err, output, errorPath)
 
 	default:
 		err := c.runExternalCommandIfExists(cmd, output, errorPath, params)
@@ -315,6 +305,14 @@ func (c *CmdManager) determineAppendOnlyErrorFile(cmdParts []string) (*os.File, 
 	}
 
 	return errorFile, index
+}
+
+func (c *CmdManager) write(res string, cmdErr error, output *os.File, errorPath *os.File) error {
+	if cmdErr != nil {
+		return c.writeError(cmdErr, errorPath)
+	}
+
+	return c.writeOutput(res, output)
 }
 
 func (c *CmdManager) writeOutput(res string, output *os.File) error {
