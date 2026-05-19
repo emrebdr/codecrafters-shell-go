@@ -36,10 +36,8 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	}
 
 	parts := strings.Split(input, " ")
-	if len(parts) == 2 && parts[1] == "" {
-		if _, ok := c.completions[parts[0]]; ok {
-			return c.completeCompletion(parts[0])
-		}
+	if _, ok := c.completions[parts[0]]; ok {
+		return c.completeCompletion(input)
 	}
 
 	if len(parts) > 1 {
@@ -55,15 +53,48 @@ func (c *CustomAutoCompleter) SetTerminal(terminal *readline.Terminal) {
 	c.terminal = terminal
 }
 
-func (c *CustomAutoCompleter) completeCompletion(cmdString string) ([][]rune, int) {
-	path := c.completions[cmdString]
-	out, err := exec.Command(path).Output()
+func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
+	parts := strings.Fields(input)
+
+	if len(parts) == 0 {
+		return nil, 0
+	}
+
+	cmdName := parts[0]
+
+	var currentWord string
+	var prevWord string
+
+	if strings.HasSuffix(input, " ") {
+		currentWord = ""
+
+		if len(parts) >= 1 {
+			prevWord = parts[len(parts)-1]
+		}
+	} else {
+		currentWord = parts[len(parts)-1]
+
+		if len(parts) >= 2 {
+			prevWord = parts[len(parts)-2]
+		}
+	}
+
+	path := c.completions[cmdName]
+
+	out, err := exec.Command(path, cmdName, currentWord, prevWord).Output()
 	if err != nil {
+		c.terminal.Bell()
 		return nil, 0
 	}
 
 	completion := strings.TrimSpace(string(out))
-	suffix := completion + " "
+
+	if completion == "" {
+		c.terminal.Bell()
+		return nil, 0
+	}
+
+	suffix := completion[len(currentWord):] + " "
 
 	return [][]rune{[]rune(suffix)}, 0
 }
