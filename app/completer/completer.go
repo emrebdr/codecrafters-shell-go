@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/chzyer/readline"
@@ -59,6 +60,9 @@ func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
 	if len(parts) == 0 {
 		return nil, 0
 	}
+
+	os.Setenv("COMP_LINE", input)
+	os.Setenv("COMP_POINT", strconv.Itoa(len(input)))
 
 	cmdName := parts[0]
 
