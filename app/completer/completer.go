@@ -3,6 +3,7 @@ package completer
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -13,14 +14,16 @@ import (
 type CustomAutoCompleter struct {
 	autoCompleter readline.AutoCompleter
 	terminal      *readline.Terminal
+	completions   map[string]string
 
 	lastInput     string
 	tabPressCount int
 }
 
-func NewCustomAutoCompleter(autoCompleter readline.AutoCompleter) *CustomAutoCompleter {
+func NewCustomAutoCompleter(autoCompleter readline.AutoCompleter, completions map[string]string) *CustomAutoCompleter {
 	return &CustomAutoCompleter{
 		autoCompleter: autoCompleter,
+		completions:   completions,
 	}
 }
 
@@ -33,6 +36,12 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 	}
 
 	parts := strings.Split(input, " ")
+	if len(parts) == 2 && parts[1] == "" {
+		if _, ok := c.completions[parts[0]]; ok {
+			return c.completeCompletion(parts[0])
+		}
+	}
+
 	if len(parts) > 1 {
 		lastParam := parts[len(parts)-1]
 
@@ -44,6 +53,19 @@ func (c *CustomAutoCompleter) Do(line []rune, pos int) ([][]rune, int) {
 
 func (c *CustomAutoCompleter) SetTerminal(terminal *readline.Terminal) {
 	c.terminal = terminal
+}
+
+func (c *CustomAutoCompleter) completeCompletion(cmdString string) ([][]rune, int) {
+	path := c.completions[cmdString]
+	out, err := exec.Command(path).Output()
+	if err != nil {
+		return nil, 0
+	}
+
+	completion := strings.TrimSpace(string(out))
+	suffix := completion + " "
+
+	return [][]rune{[]rune(suffix)}, 0
 }
 
 func (c *CustomAutoCompleter) commandCompletion(line []rune, pos int) ([][]rune, int) {

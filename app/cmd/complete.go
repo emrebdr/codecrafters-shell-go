@@ -24,6 +24,10 @@ func (c *CompleteCmd) Run(params ...string) (string, error) {
 	return "", nil
 }
 
+func (c *CompleteCmd) GetCompletions() map[string]string {
+	return c.completions
+}
+
 func (c *CompleteCmd) completeCmd(params ...string) (string, error) {
 	if len(params) != 3 {
 		return "", fmt.Errorf("invalid complete command usage")

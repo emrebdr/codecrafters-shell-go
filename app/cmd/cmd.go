@@ -32,8 +32,9 @@ const (
 )
 
 type CmdManager struct {
-	cmdMapping map[CmdEnum]Cmd
-	cmdList    map[string]bool
+	cmdMapping  map[CmdEnum]Cmd
+	cmdList     map[string]bool
+	completions map[string]string
 }
 
 func NewCmdManager() *CmdManager {
@@ -48,13 +49,16 @@ func NewCmdManager() *CmdManager {
 		},
 	}
 
+	completeCmd := NewCompleteCmd()
+	manager.completions = completeCmd.GetCompletions()
+
 	manager.cmdMapping = map[CmdEnum]Cmd{
 		CmdExit:     NewExitCmd(),
 		CmdEcho:     NewEchoCmd(),
 		CmdType:     NewTypeCmd(manager.cmdList),
 		CmdPwd:      NewPwdCmd(),
 		CmdCd:       NewCdCmd(),
-		CmdComplete: NewCompleteCmd(),
+		CmdComplete: completeCmd,
 	}
 
 	return manager
@@ -159,7 +163,7 @@ func (c *CmdManager) PrepareAutoCompleter() *completer.CustomAutoCompleter {
 	}
 
 	autoCompleter := readline.NewPrefixCompleter(commands...)
-	customAutoCompleter := completer.NewCustomAutoCompleter(autoCompleter)
+	customAutoCompleter := completer.NewCustomAutoCompleter(autoCompleter, c.completions)
 
 	return customAutoCompleter
 }
