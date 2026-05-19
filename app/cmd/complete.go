@@ -15,10 +15,17 @@ func NewCompleteCmd() *CompleteCmd {
 }
 
 func (c *CompleteCmd) Run(params ...string) (string, error) {
-	if len(params) >= 2 && params[0] == "-p" {
-		return c.printCmd(params...)
-	} else if len(params) >= 2 && params[0] == "-C" {
-		return c.completeCmd(params...)
+	if len(params) >= 2 {
+		switch params[0] {
+		case "-p":
+			return c.printCmd(params...)
+		case "-C":
+			return c.completeCmd(params...)
+		case "-r":
+			return c.removeCompletion(params...)
+		default:
+			return "", nil
+		}
 	}
 
 	return "", nil
