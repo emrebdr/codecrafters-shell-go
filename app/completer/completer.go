@@ -99,9 +99,8 @@ func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
 		c.terminal.Bell()
 		return nil, 0
 	}
-	matches := strings.Fields(completion)
 
-	c.tabPressCount += 1
+	matches := strings.Fields(completion)
 
 	if len(matches) == 1 {
 		c.tabPressCount = 0
@@ -109,6 +108,15 @@ func (c *CustomAutoCompleter) completeCompletion(input string) ([][]rune, int) {
 
 		return [][]rune{[]rune(suffix)}, 0
 	}
+
+	lcp := c.findLongestCommonPrefix(matches)
+	if len(lcp) > len(currentWord) {
+		suffix := lcp[len(currentWord):]
+
+		return [][]rune{[]rune(suffix)}, 0
+	}
+
+	c.tabPressCount += 1
 
 	if c.tabPressCount == 1 {
 		c.terminal.Bell()
