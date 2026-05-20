@@ -16,6 +16,10 @@ func NewTypeCmd(cmdList map[string]bool) *TypeCmd {
 	}
 }
 
+func (t *TypeCmd) RunBackground(params ...string) (string, error) {
+	return t.Run(params...)
+}
+
 func (t *TypeCmd) Run(params ...string) (string, error) {
 	// TODO: check params is valid or not!
 	paramCmd := params[0]

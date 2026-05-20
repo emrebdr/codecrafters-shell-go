@@ -18,6 +18,7 @@ import (
 
 type Cmd interface {
 	Run(params ...string) (string, error)
+	RunBackground(params ...string) (string, error)
 }
 
 type CmdEnum string
@@ -32,10 +33,21 @@ const (
 	CmdJobs     CmdEnum = "jobs"
 )
 
+func (c CmdEnum) IsValid() bool {
+	switch c {
+	case CmdExit, CmdEcho, CmdType, CmdPwd, CmdCd, CmdComplete, CmdJobs:
+		return true
+	default:
+		return false
+	}
+}
+
 type CmdManager struct {
 	cmdMapping  map[CmdEnum]Cmd
 	cmdList     map[string]bool
 	completions map[string]string
+
+	counter *int
 }
 
 func NewCmdManager() *CmdManager {
@@ -49,7 +61,9 @@ func NewCmdManager() *CmdManager {
 			string(CmdComplete): true,
 			string(CmdJobs):     true,
 		},
+		counter: new(int),
 	}
+	*manager.counter = 1
 
 	completeCmd := NewCompleteCmd()
 	manager.completions = completeCmd.GetCompletions()
@@ -67,45 +81,21 @@ func NewCmdManager() *CmdManager {
 	return manager
 }
 
-func (c *CmdManager) RunCommand(cmd string, output *os.File, errorPath *os.File, params []string) error {
-	switch CmdEnum(cmd) {
-	case CmdExit:
-		res, err := c.cmdMapping[CmdExit].Run(params...)
+func (c *CmdManager) RunCommand(cmd string, output *os.File, errorPath *os.File, isBackgroundProcess bool, params []string) error {
+	cmdEnum := CmdEnum(cmd)
 
-		return c.write(res, err, output, errorPath)
+	if cmdEnum.IsValid() {
+		if isBackgroundProcess {
+			c.cmdMapping[cmdEnum].RunBackground(params...)
 
-	case CmdEcho:
-		res, err := c.cmdMapping[CmdEcho].Run(params...)
+			return nil
+		} else {
+			res, err := c.cmdMapping[cmdEnum].Run(params...)
 
-		return c.write(res, err, output, errorPath)
-
-	case CmdType:
-		res, err := c.cmdMapping[CmdType].Run(params...)
-
-		return c.write(res, err, output, errorPath)
-
-	case CmdPwd:
-		res, err := c.cmdMapping[CmdPwd].Run(params...)
-
-		return c.write(res, err, output, errorPath)
-
-	case CmdCd:
-		res, err := c.cmdMapping[CmdCd].Run(params...)
-
-		return c.write(res, err, output, errorPath)
-
-	case CmdComplete:
-		res, err := c.cmdMapping[CmdComplete].Run(params...)
-
-		return c.write(res, err, output, errorPath)
-
-	case CmdJobs:
-		res, err := c.cmdMapping[CmdJobs].Run(params...)
-
-		return c.write(res, err, output, errorPath)
-
-	default:
-		err := c.runExternalCommandIfExists(cmd, output, errorPath, params)
+			return c.write(res, err, output, errorPath)
+		}
+	} else {
+		err := c.runExternalCommandIfExists(cmd, output, errorPath, isBackgroundProcess, params)
 		if err != nil {
 			return c.writeError(err, errorPath)
 		}
@@ -114,18 +104,19 @@ func (c *CmdManager) RunCommand(cmd string, output *os.File, errorPath *os.File,
 	}
 }
 
-func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, *os.File, *os.File, error) {
+func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, *os.File, *os.File, bool, error) {
 	if len(cmdString) == 0 {
-		return "", nil, nil, nil, fmt.Errorf("invalid command string")
+		return "", nil, nil, nil, false, fmt.Errorf("invalid command string")
 	}
 
 	cmdParts, err := shlex.Split(cmdString)
 	if err != nil {
-		return "", nil, nil, nil, fmt.Errorf("invalid command string with err: %w", err)
+		return "", nil, nil, nil, false, fmt.Errorf("invalid command string with err: %w", err)
 	}
 
 	output, outputIndex := c.determineOutputPath(cmdParts)
 	errorPath, errorPathIndex := c.determineErrorPath(cmdParts)
+	isBackgroundProcess := false
 
 	if outputIndex != -1 && errorPathIndex != -1 {
 		index := int(math.Min(float64(outputIndex), float64(errorPathIndex)))
@@ -136,7 +127,12 @@ func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, *os
 		cmdParts = cmdParts[:errorPathIndex]
 	}
 
-	return cmdParts[0], cmdParts[1:], output, errorPath, nil
+	if cmdParts[len(cmdParts)-1] == "&" {
+		isBackgroundProcess = true
+		cmdParts = cmdParts[:len(cmdParts)-1]
+	}
+
+	return cmdParts[0], cmdParts[1:], output, errorPath, isBackgroundProcess, nil
 }
 
 func (c *CmdManager) PrepareAutoCompleter() *completer.CustomAutoCompleter {
@@ -192,7 +188,7 @@ func (c *CmdManager) bindExternalCommandsForAutoCompleter() []string {
 	return commandList
 }
 
-func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.File, errorPath *os.File, params []string) error {
+func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.File, errorPath *os.File, isBackgroundProces bool, params []string) error {
 	cmdPath := libs.SearchInExecutables(cmdString)
 	if cmdPath == "" {
 		return fmt.Errorf("%s: command not found", cmdString)
@@ -202,11 +198,31 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 	cmd.Stdout = output
 	cmd.Stderr = errorPath
 
-	if err := cmd.Run(); err != nil {
-		return nil
+	if isBackgroundProces {
+		_ = cmd.Start()
+		res := c.printBackgroundProcess(cmd.Process.Pid)
+
+		return c.write(res, nil, output, errorPath)
+	} else {
+		_ = cmd.Run()
 	}
 
 	return nil
+}
+
+func (c *CmdManager) incrementCounter() {
+	*c.counter += 1
+}
+
+func (c *CmdManager) getCounter() int {
+	return *c.counter
+}
+
+func (c *CmdManager) printBackgroundProcess(pid int) string {
+	res := fmt.Sprintf("[%d] %d", c.getCounter(), pid)
+	c.incrementCounter()
+
+	return res
 }
 
 func (c *CmdManager) determineOutputPath(cmdParts []string) (*os.File, int) {

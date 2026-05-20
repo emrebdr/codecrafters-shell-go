@@ -14,6 +14,10 @@ func NewCompleteCmd() *CompleteCmd {
 	}
 }
 
+func (c *CompleteCmd) RunBackground(params ...string) (string, error) {
+	return c.Run(params...)
+}
+
 func (c *CompleteCmd) Run(params ...string) (string, error) {
 	if len(params) >= 2 {
 		switch params[0] {

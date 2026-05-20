@@ -14,6 +14,10 @@ func NewCdCmd() *CdCmd {
 	return &CdCmd{}
 }
 
+func (c *CdCmd) RunBackground(params ...string) (string, error) {
+	return c.Run(params...)
+}
+
 func (c *CdCmd) Run(params ...string) (string, error) {
 	if len(params) == 0 {
 		// TODO: move user to home directory
