@@ -55,12 +55,15 @@ type JobStatus string
 
 const (
 	JobRunning JobStatus = "Running"
+	JobDone    JobStatus = "Done"
 )
 
 type job struct {
-	input  string
-	pid    int
-	status JobStatus
+	input   string
+	pid     int
+	status  JobStatus
+	counter int
+	done    chan error
 }
 
 func NewCmdManager() *CmdManager {
@@ -214,7 +217,7 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 
 	if isBackgroundProces {
 		_ = cmd.Start()
-		res := c.addJob(cmd.Process.Pid, fmt.Sprintf("%s %s &", cmdString, strings.Join(params, " ")))
+		res := c.addJob(cmd.Process.Pid, fmt.Sprintf("%s %s", cmdString, strings.Join(params, " ")), cmd)
 
 		return c.write(res, nil, output, errorPath)
 	} else {
@@ -224,14 +227,23 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 	return nil
 }
 
-func (c *CmdManager) addJob(pid int, input string) string {
-	job := &job{
-		pid:    pid,
-		input:  input,
-		status: JobRunning,
+func (c *CmdManager) addJob(pid int, input string, cmd *exec.Cmd) string {
+	j := &job{
+		pid:     pid,
+		input:   input,
+		status:  JobRunning,
+		counter: *c.counter,
+		done:    make(chan error, 1),
 	}
 
-	c.jobs[*c.counter] = job
+	go func(j *job, cmd *exec.Cmd) {
+		err := cmd.Wait()
+
+		j.status = JobDone
+		j.done <- err
+	}(j, cmd)
+
+	c.jobs[*c.counter] = j
 
 	return c.printBackgroundProcess(pid)
 }

@@ -53,5 +53,15 @@ func (j *JobsCmd) Run(params ...string) (string, error) {
 		}
 	}
 
+	j.removeCompletedJobs()
+
 	return output.String(), nil
+}
+
+func (j *JobsCmd) removeCompletedJobs() {
+	for index, job := range j.jobs {
+		if job.status == JobDone {
+			delete(j.jobs, index)
+		}
+	}
 }
