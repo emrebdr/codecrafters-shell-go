@@ -25,21 +25,32 @@ func (j *JobsCmd) Run(params ...string) (string, error) {
 	for k := range j.jobs {
 		keys = append(keys, k)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		return keys[i] > keys[j]
-	})
+	sort.Ints(keys)
 
 	if len(keys) == 0 {
 		return "", nil
 	}
 
 	var output strings.Builder
-	latestJob := j.jobs[keys[0]]
-	output.WriteString(fmt.Sprintf("[%d]+ %2s %24s", keys[0], latestJob.status, latestJob.input))
 
-	for _, k := range keys[1:] {
+	for i, k := range keys {
 		job := j.jobs[k]
-		output.WriteString(fmt.Sprintf("\n[%d] %2s %24s", k, job.status, job.input))
+
+		marker := " "
+
+		if i == len(keys)-1 {
+			marker = "+"
+		} else if i == len(keys)-2 {
+			marker = "-"
+		}
+
+		output.WriteString(
+			fmt.Sprintf("[%d]%s %2s %24s", k, marker, job.status, job.input),
+		)
+
+		if i != len(keys)-1 {
+			output.WriteString("\n")
+		}
 	}
 
 	return output.String(), nil
