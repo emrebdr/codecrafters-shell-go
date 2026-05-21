@@ -48,6 +48,19 @@ type CmdManager struct {
 	completions map[string]string
 
 	counter *int
+	jobs    map[int]*job
+}
+
+type JobStatus string
+
+const (
+	JobRunning JobStatus = "Running"
+)
+
+type job struct {
+	input  string
+	pid    int
+	status JobStatus
 }
 
 func NewCmdManager() *CmdManager {
@@ -62,6 +75,7 @@ func NewCmdManager() *CmdManager {
 			string(CmdJobs):     true,
 		},
 		counter: new(int),
+		jobs:    make(map[int]*job),
 	}
 	*manager.counter = 1
 
@@ -75,7 +89,7 @@ func NewCmdManager() *CmdManager {
 		CmdPwd:      NewPwdCmd(),
 		CmdCd:       NewCdCmd(),
 		CmdComplete: completeCmd,
-		CmdJobs:     NewJobsCmd(),
+		CmdJobs:     NewJobsCmd(manager.jobs),
 	}
 
 	return manager
@@ -200,7 +214,7 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 
 	if isBackgroundProces {
 		_ = cmd.Start()
-		res := c.printBackgroundProcess(cmd.Process.Pid)
+		res := c.addJob(cmd.Process.Pid, fmt.Sprintf("%s %s &", cmdString, strings.Join(params, " ")))
 
 		return c.write(res, nil, output, errorPath)
 	} else {
@@ -208,6 +222,18 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 	}
 
 	return nil
+}
+
+func (c *CmdManager) addJob(pid int, input string) string {
+	job := &job{
+		pid:    pid,
+		input:  input,
+		status: JobRunning,
+	}
+
+	c.jobs[*c.counter] = job
+
+	return c.printBackgroundProcess(pid)
 }
 
 func (c *CmdManager) incrementCounter() {
