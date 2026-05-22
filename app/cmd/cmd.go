@@ -371,11 +371,20 @@ func (c *CmdManager) write(res string, cmdErr error, output *os.File, errorPath 
 
 func (c *CmdManager) writeOutput(res string, output *os.File) error {
 	if res != "" {
-		res = fmt.Sprintf("%s\n", res)
+		if _, err := output.WriteString(res + "\n"); err != nil {
+			return err
+		}
 	}
-	_, err := output.WriteString(res)
 
-	return err
+	jobsRes := c.printCompletedJobs()
+
+	if jobsRes != "" {
+		if _, err := os.Stdout.WriteString(jobsRes + "\n"); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (c *CmdManager) writeError(cmdErr error, errorPath *os.File) error {
@@ -383,4 +392,63 @@ func (c *CmdManager) writeError(cmdErr error, errorPath *os.File) error {
 	_, err := errorPath.WriteString(output)
 
 	return err
+}
+
+func (c *CmdManager) printCompletedJobs() string {
+	jobs := c.getCompletedJobs()
+	keys := make([]int, 0, len(jobs))
+	for k := range jobs {
+		keys = append(keys, k)
+	}
+	sort.Ints(keys)
+
+	if len(keys) == 0 {
+		return ""
+	}
+
+	var output strings.Builder
+
+	for i, k := range keys {
+		job := jobs[k]
+
+		marker := " "
+
+		if i == len(keys)-1 {
+			marker = "+"
+		} else if i == len(keys)-2 {
+			marker = "-"
+		}
+
+		output.WriteString(
+			fmt.Sprintf("[%d]%s %2s %24s", k, marker, job.status, job.input),
+		)
+
+		if i != len(keys)-1 {
+			output.WriteString("\n")
+		}
+	}
+
+	c.removeCompletedJobs()
+
+	return output.String()
+}
+
+func (c *CmdManager) getCompletedJobs() map[int]job {
+	jobs := map[int]job{}
+
+	for _, j := range c.jobs {
+		if j.status == JobDone {
+			jobs[j.counter] = *j
+		}
+	}
+
+	return jobs
+}
+
+func (c *CmdManager) removeCompletedJobs() {
+	for index, j := range c.jobs {
+		if j.status == JobDone {
+			delete(c.jobs, index)
+		}
+	}
 }
