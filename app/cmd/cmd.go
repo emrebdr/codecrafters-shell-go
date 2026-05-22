@@ -47,8 +47,8 @@ type CmdManager struct {
 	cmdList     map[string]bool
 	completions map[string]string
 
-	counter *int
-	jobs    map[int]*job
+	availableIndexes *libs.SortedList
+	jobs             map[int]*job
 }
 
 type JobStatus string
@@ -77,10 +77,15 @@ func NewCmdManager() *CmdManager {
 			string(CmdComplete): true,
 			string(CmdJobs):     true,
 		},
-		counter: new(int),
-		jobs:    make(map[int]*job),
+		availableIndexes: libs.NewSortedList(),
+		jobs:             make(map[int]*job),
 	}
-	*manager.counter = 1
+
+	arr := []int{}
+	for i := range 100 {
+		arr = append(arr, i+1)
+	}
+	manager.availableIndexes.Add(arr...)
 
 	completeCmd := NewCompleteCmd()
 	manager.completions = completeCmd.GetCompletions()
@@ -228,11 +233,12 @@ func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.Fil
 }
 
 func (c *CmdManager) addJob(pid int, input string, cmd *exec.Cmd) string {
+	counter := c.availableIndexes.PopItem()
 	j := &job{
 		pid:     pid,
 		input:   input,
 		status:  JobRunning,
-		counter: *c.counter,
+		counter: counter,
 		done:    make(chan error, 1),
 	}
 
@@ -243,22 +249,13 @@ func (c *CmdManager) addJob(pid int, input string, cmd *exec.Cmd) string {
 		j.done <- err
 	}(j, cmd)
 
-	c.jobs[*c.counter] = j
+	c.jobs[counter] = j
 
-	return c.printBackgroundProcess(pid)
+	return c.printBackgroundProcess(pid, counter)
 }
 
-func (c *CmdManager) incrementCounter() {
-	*c.counter += 1
-}
-
-func (c *CmdManager) getCounter() int {
-	return *c.counter
-}
-
-func (c *CmdManager) printBackgroundProcess(pid int) string {
-	res := fmt.Sprintf("[%d] %d", c.getCounter(), pid)
-	c.incrementCounter()
+func (c *CmdManager) printBackgroundProcess(pid int, counter int) string {
+	res := fmt.Sprintf("[%d] %d", counter, pid)
 
 	return res
 }
@@ -446,9 +443,13 @@ func (c *CmdManager) getCompletedJobs() map[int]job {
 }
 
 func (c *CmdManager) removeCompletedJobs() {
+	freeIndexes := []int{}
 	for index, j := range c.jobs {
 		if j.status == JobDone {
 			delete(c.jobs, index)
+			freeIndexes = append(freeIndexes, index)
 		}
 	}
+
+	c.availableIndexes.Add(freeIndexes...)
 }
