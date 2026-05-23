@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 )
@@ -16,11 +17,7 @@ func NewJobsCmd(jobs map[int]*job) *JobsCmd {
 	}
 }
 
-func (j *JobsCmd) RunBackground(params ...string) (string, error) {
-	return j.Run(params...)
-}
-
-func (j *JobsCmd) Run(params ...string) (string, error) {
+func (j *JobsCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
 	keys := make([]int, 0, len(j.jobs))
 	for k := range j.jobs {
 		keys = append(keys, k)
@@ -28,7 +25,7 @@ func (j *JobsCmd) Run(params ...string) (string, error) {
 	sort.Ints(keys)
 
 	if len(keys) == 0 {
-		return "", nil
+		return nil
 	}
 
 	var output strings.Builder
@@ -55,7 +52,8 @@ func (j *JobsCmd) Run(params ...string) (string, error) {
 
 	j.removeCompletedJobs()
 
-	return output.String(), nil
+	_, err := fmt.Fprintln(stdout, output.String())
+	return err
 }
 
 func (j *JobsCmd) removeCompletedJobs() {

@@ -32,13 +32,13 @@ func main() {
 			os.Exit(1)
 		}
 
-		command, params, output, errorPath, isBackgroundProcess, err := cmdManager.ParseCommandString(commandString)
+		allCmds, err := cmdManager.Parse(commandString)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error parsing input:", err)
 			os.Exit(1)
 		}
 
-		err = cmdManager.RunCommand(command, output, errorPath, isBackgroundProcess, params)
+		err = cmdManager.Run(allCmds)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "Error running command:", err)
 			os.Exit(1)

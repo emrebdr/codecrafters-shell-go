@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/codecrafters-io/shell-starter-go/app/libs"
 )
@@ -16,23 +17,21 @@ func NewTypeCmd(cmdList map[string]bool) *TypeCmd {
 	}
 }
 
-func (t *TypeCmd) RunBackground(params ...string) (string, error) {
-	return t.Run(params...)
-}
-
-func (t *TypeCmd) Run(params ...string) (string, error) {
-	// TODO: check params is valid or not!
+func (t *TypeCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
 	paramCmd := params[0]
 
 	if val := t.searchInBuiltInCmd(paramCmd); val != "" {
-		return val, nil
+		_, err := fmt.Fprintln(stdout, val)
+		return err
 	}
 
 	if val := t.searchInExecutables(paramCmd); val != "" {
-		return val, nil
+		_, err := fmt.Fprintln(stdout, val)
+		return err
 	}
 
-	return "", fmt.Errorf("%s: not found", paramCmd)
+	_, err := fmt.Fprintln(stderr, fmt.Errorf("%s: not found", paramCmd))
+	return err
 }
 
 func (t *TypeCmd) searchInBuiltInCmd(cmd string) string {

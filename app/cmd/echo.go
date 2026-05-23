@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"fmt"
+	"io"
 	"strings"
 )
 
@@ -10,12 +12,7 @@ func NewEchoCmd() *EchoCmd {
 	return &EchoCmd{}
 }
 
-func (e *EchoCmd) RunBackground(params ...string) (string, error) {
-	return e.Run(params...)
-}
-
-func (e *EchoCmd) Run(params ...string) (string, error) {
-	result := strings.Join(params, " ")
-
-	return result, nil
+func (e *EchoCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
+	_, err := fmt.Fprintln(stdout, strings.Join(params, " "))
+	return err
 }

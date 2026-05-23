@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"fmt"
+	"io"
 	"os"
 )
 
@@ -10,16 +12,12 @@ func NewPwdCmd() *PwdCmd {
 	return &PwdCmd{}
 }
 
-func (p *PwdCmd) RunBackground(params ...string) (string, error) {
-	return p.Run(params...)
-}
-
-func (p *PwdCmd) Run(params ...string) (string, error) {
+func (p *PwdCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
 	path, err := os.Getwd()
 	if err != nil {
-		return "", err
+		return err
 	}
 
-	return path, nil
-
+	_, err = fmt.Fprintln(stdout, path)
+	return err
 }

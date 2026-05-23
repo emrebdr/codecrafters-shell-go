@@ -2,13 +2,14 @@ package cmd
 
 import (
 	"fmt"
-	"math"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/chzyer/readline"
 	"github.com/codecrafters-io/shell-starter-go/app/completer"
@@ -17,8 +18,7 @@ import (
 )
 
 type Cmd interface {
-	Run(params ...string) (string, error)
-	RunBackground(params ...string) (string, error)
+	Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error
 }
 
 type CmdEnum string
@@ -103,58 +103,119 @@ func NewCmdManager() *CmdManager {
 	return manager
 }
 
-func (c *CmdManager) RunCommand(cmd string, output *os.File, errorPath *os.File, isBackgroundProcess bool, params []string) error {
-	cmdEnum := CmdEnum(cmd)
-
-	if cmdEnum.IsValid() {
-		if isBackgroundProcess {
-			c.cmdMapping[cmdEnum].RunBackground(params...)
-
-			return nil
-		} else {
-			res, err := c.cmdMapping[cmdEnum].Run(params...)
-
-			return c.write(res, err, output, errorPath)
-		}
-	} else {
-		err := c.runExternalCommandIfExists(cmd, output, errorPath, isBackgroundProcess, params)
-		if err != nil {
-			return c.writeError(err, errorPath)
-		}
-
+func (c *CmdManager) Run(allCmd []*Command) error {
+	if len(allCmd) == 0 {
 		return nil
 	}
+
+	var wg sync.WaitGroup
+
+	for i := 0; i < len(allCmd)-1; i++ {
+		reader, writer := io.Pipe()
+
+		allCmd[i].Output = writer
+		allCmd[i+1].Input = reader
+	}
+
+	for _, command := range allCmd {
+		wg.Add(1)
+
+		go func(cmd *Command) {
+			defer wg.Done()
+
+			_ = c.runSingle(cmd)
+
+			if pipeWriter, ok := cmd.Output.(*io.PipeWriter); ok {
+				pipeWriter.Close()
+			}
+		}(command)
+	}
+
+	wg.Wait()
+
+	completedJobsResult := c.printCompletedJobs()
+
+	if completedJobsResult != "" {
+		fmt.Fprintln(os.Stdout, completedJobsResult)
+	}
+
+	return nil
 }
 
-func (c *CmdManager) ParseCommandString(cmdString string) (string, []string, *os.File, *os.File, bool, error) {
-	if len(cmdString) == 0 {
-		return "", nil, nil, nil, false, fmt.Errorf("invalid command string")
+func (c *CmdManager) runSingle(cmd *Command) error {
+	cmdEnum := CmdEnum(cmd.Cmd)
+
+	if cmdEnum.IsValid() {
+		return c.runBuiltin(cmdEnum, cmd)
 	}
 
-	cmdParts, err := shlex.Split(cmdString)
-	if err != nil {
-		return "", nil, nil, nil, false, fmt.Errorf("invalid command string with err: %w", err)
+	return c.runExternal(cmd)
+}
+
+func (c *CmdManager) runBuiltin(cmdEnum CmdEnum, cmd *Command) error {
+	return c.cmdMapping[cmdEnum].Run(
+		cmd.Input,
+		cmd.Output,
+		cmd.ErrorPath,
+		cmd.Params...,
+	)
+}
+
+type Command struct {
+	Cmd    string
+	Params []string
+
+	Input     io.Reader
+	Output    io.Writer
+	ErrorPath io.Writer
+
+	IsBackgroundProcess bool
+}
+
+func (c *CmdManager) Parse(cmdString string) ([]*Command, error) {
+	if cmdString == "" {
+		return nil, fmt.Errorf("invalid command string")
 	}
 
-	output, outputIndex := c.determineOutputPath(cmdParts)
-	errorPath, errorPathIndex := c.determineErrorPath(cmdParts)
-	isBackgroundProcess := false
+	parts := strings.Split(cmdString, "|")
 
-	if outputIndex != -1 && errorPathIndex != -1 {
-		index := int(math.Min(float64(outputIndex), float64(errorPathIndex)))
-		cmdParts = cmdParts[:index]
-	} else if outputIndex != -1 {
-		cmdParts = cmdParts[:outputIndex]
-	} else if errorPathIndex != -1 {
-		cmdParts = cmdParts[:errorPathIndex]
+	commands := make([]*Command, 0, len(parts))
+
+	for _, part := range parts {
+		cmdParts, err := shlex.Split(strings.TrimSpace(part))
+		if err != nil {
+			return nil, err
+		}
+
+		if len(cmdParts) == 0 {
+			return nil, fmt.Errorf("empty command")
+		}
+
+		outputPath := c.determineOutputPath(cmdParts)
+		errorPath := c.determineErrorPath(cmdParts)
+		cmdParts = c.removeRedirectParts(cmdParts)
+
+		cmd := &Command{
+			Cmd:       cmdParts[0],
+			Params:    cmdParts[1:],
+			Input:     os.Stdin,
+			Output:    outputPath,
+			ErrorPath: errorPath,
+		}
+
+		if len(cmd.Params) > 0 {
+			last := cmd.Params[len(cmd.Params)-1]
+
+			if last == "&" {
+				cmd.IsBackgroundProcess = true
+				cmd.Params = cmd.Params[:len(cmd.Params)-1]
+			}
+		}
+
+		commands = append(commands, cmd)
 	}
 
-	if cmdParts[len(cmdParts)-1] == "&" {
-		isBackgroundProcess = true
-		cmdParts = cmdParts[:len(cmdParts)-1]
-	}
-
-	return cmdParts[0], cmdParts[1:], output, errorPath, isBackgroundProcess, nil
+	return commands, nil
 }
 
 func (c *CmdManager) PrepareAutoCompleter() *completer.CustomAutoCompleter {
@@ -210,23 +271,25 @@ func (c *CmdManager) bindExternalCommandsForAutoCompleter() []string {
 	return commandList
 }
 
-func (c *CmdManager) runExternalCommandIfExists(cmdString string, output *os.File, errorPath *os.File, isBackgroundProces bool, params []string) error {
-	cmdPath := libs.SearchInExecutables(cmdString)
+func (c *CmdManager) runExternal(cmd *Command) error {
+	cmdPath := libs.SearchInExecutables(cmd.Cmd)
 	if cmdPath == "" {
-		return fmt.Errorf("%s: command not found", cmdString)
+		_, err := fmt.Fprintln(cmd.ErrorPath, fmt.Errorf("%s: command not found", cmd.Cmd))
+		return err
 	}
 
-	cmd := exec.Command(cmdString, params...)
-	cmd.Stdout = output
-	cmd.Stderr = errorPath
+	execCmd := exec.Command(cmd.Cmd, cmd.Params...)
+	execCmd.Stdin = cmd.Input
+	execCmd.Stdout = cmd.Output
+	execCmd.Stderr = cmd.ErrorPath
 
-	if isBackgroundProces {
-		_ = cmd.Start()
-		res := c.addJob(cmd.Process.Pid, fmt.Sprintf("%s %s", cmdString, strings.Join(params, " ")), cmd)
+	if cmd.IsBackgroundProcess {
+		_ = execCmd.Start()
+		res := c.addJob(execCmd.Process.Pid, fmt.Sprintf("%s %s", cmd.Cmd, strings.Join(cmd.Params, " ")), execCmd)
 
-		return c.write(res, nil, output, errorPath)
+		return c.write(res, nil, cmd.Output, cmd.ErrorPath)
 	} else {
-		_ = cmd.Run()
+		_ = execCmd.Run()
 	}
 
 	return nil
@@ -260,13 +323,28 @@ func (c *CmdManager) printBackgroundProcess(pid int, counter int) string {
 	return res
 }
 
-func (c *CmdManager) determineOutputPath(cmdParts []string) (*os.File, int) {
+func (c *CmdManager) removeRedirectParts(cmdParts []string) []string {
+	result := []string{}
+
+	for i := 0; i < len(cmdParts); i++ {
+		switch cmdParts[i] {
+		case ">", "1>", ">>", "1>>", "2>", "2>>":
+			i++
+		default:
+			result = append(result, cmdParts[i])
+		}
+	}
+
+	return result
+}
+
+func (c *CmdManager) determineOutputPath(cmdParts []string) *os.File {
 	output, index := c.determineWriteOnlyOutputFile(cmdParts)
 	if index == -1 {
 		output, index = c.determineAppendOnlyOutputFile(cmdParts)
 	}
 
-	return output, index
+	return output
 }
 
 func (c *CmdManager) determineWriteOnlyOutputFile(cmdParts []string) (*os.File, int) {
@@ -313,13 +391,13 @@ func (c *CmdManager) determineAppendOnlyOutputFile(cmdParts []string) (*os.File,
 	return outputFile, index
 }
 
-func (c *CmdManager) determineErrorPath(cmdParts []string) (*os.File, int) {
+func (c *CmdManager) determineErrorPath(cmdParts []string) *os.File {
 	errorFile, index := c.determineWriteOnlyErrorFile(cmdParts)
 	if index == -1 {
 		errorFile, index = c.determineAppendOnlyErrorFile(cmdParts)
 	}
 
-	return errorFile, index
+	return errorFile
 }
 
 func (c *CmdManager) determineWriteOnlyErrorFile(cmdParts []string) (*os.File, int) {
@@ -358,7 +436,7 @@ func (c *CmdManager) determineAppendOnlyErrorFile(cmdParts []string) (*os.File, 
 	return errorFile, index
 }
 
-func (c *CmdManager) write(res string, cmdErr error, output *os.File, errorPath *os.File) error {
+func (c *CmdManager) write(res string, cmdErr error, output io.Writer, errorPath io.Writer) error {
 	if cmdErr != nil {
 		return c.writeError(cmdErr, errorPath)
 	}
@@ -366,9 +444,9 @@ func (c *CmdManager) write(res string, cmdErr error, output *os.File, errorPath 
 	return c.writeOutput(res, output)
 }
 
-func (c *CmdManager) writeOutput(res string, output *os.File) error {
+func (c *CmdManager) writeOutput(res string, output io.Writer) error {
 	if res != "" {
-		if _, err := output.WriteString(res + "\n"); err != nil {
+		if _, err := output.Write([]byte(res + "\n")); err != nil {
 			return err
 		}
 	}
@@ -384,9 +462,9 @@ func (c *CmdManager) writeOutput(res string, output *os.File) error {
 	return nil
 }
 
-func (c *CmdManager) writeError(cmdErr error, errorPath *os.File) error {
+func (c *CmdManager) writeError(cmdErr error, errorPath io.Writer) error {
 	output := fmt.Sprintf("%s\n", cmdErr.Error())
-	_, err := errorPath.WriteString(output)
+	_, err := errorPath.Write([]byte(output))
 
 	return err
 }

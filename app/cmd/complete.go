@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 )
 
 type CompleteCmd struct {
@@ -14,25 +15,51 @@ func NewCompleteCmd() *CompleteCmd {
 	}
 }
 
-func (c *CompleteCmd) RunBackground(params ...string) (string, error) {
-	return c.Run(params...)
-}
-
-func (c *CompleteCmd) Run(params ...string) (string, error) {
+func (c *CompleteCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
 	if len(params) >= 2 {
 		switch params[0] {
 		case "-p":
-			return c.printCmd(params...)
+			res, err := c.printCmd(params...)
+			if err != nil {
+				return err
+			}
+
+			if res != "" {
+				_, err = fmt.Fprintln(stdout, res)
+				return err
+			}
+
+			return nil
 		case "-C":
-			return c.completeCmd(params...)
+			res, err := c.completeCmd(params...)
+			if err != nil {
+				return err
+			}
+
+			if res != "" {
+				_, err = fmt.Fprintln(stdout, res)
+				return err
+			}
+
+			return nil
 		case "-r":
-			return c.removeCompletion(params...)
+			res, err := c.removeCompletion(params...)
+			if err != nil {
+				return err
+			}
+
+			if res != "" {
+				_, err = fmt.Fprintln(stdout, res)
+				return err
+			}
+
+			return nil
 		default:
-			return "", nil
+			return nil
 		}
 	}
 
-	return "", nil
+	return nil
 }
 
 func (c *CompleteCmd) GetCompletions() map[string]string {
