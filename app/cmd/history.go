@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -19,10 +20,19 @@ func NewHistoryCmd(commandList *[]*Command) *HistoryCmd {
 func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
 	result := ""
 
-	for index, command := range *h.commandList {
+	startPoint := 0
+
+	if len(params) > 0 {
+		if num, err := strconv.Atoi(params[0]); err == nil {
+			startPoint = len(*h.commandList) - num
+		}
+	}
+
+	for i := startPoint; i < len(*h.commandList); i++ {
+		command := (*h.commandList)[i]
 		allParts := []string{command.Cmd}
 		allParts = append(allParts, command.Params...)
-		result += fmt.Sprintf("%d %s\n", index+1, strings.Join(allParts, " "))
+		result += fmt.Sprintf("%d %s\n", i+1, strings.Join(allParts, " "))
 	}
 
 	if result != "" {
