@@ -111,7 +111,10 @@ func (c *CmdManager) Run(allCmd []*Command) error {
 	var wg sync.WaitGroup
 
 	for i := 0; i < len(allCmd)-1; i++ {
-		reader, writer := io.Pipe()
+		reader, writer, err := os.Pipe()
+		if err != nil {
+			return err
+		}
 
 		allCmd[i].Output = writer
 		allCmd[i+1].Input = reader
@@ -123,11 +126,13 @@ func (c *CmdManager) Run(allCmd []*Command) error {
 		go func(cmd *Command) {
 			defer wg.Done()
 
-			_ = c.runSingle(cmd)
-
-			if pipeWriter, ok := cmd.Output.(*io.PipeWriter); ok {
-				pipeWriter.Close()
+			if file, ok := cmd.Output.(*os.File); ok {
+				if file != os.Stdout && file != os.Stderr {
+					defer file.Close()
+				}
 			}
+
+			_ = c.runSingle(cmd)
 		}(command)
 	}
 
