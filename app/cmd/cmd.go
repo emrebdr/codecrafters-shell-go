@@ -31,11 +31,12 @@ const (
 	CmdCd       CmdEnum = "cd"
 	CmdComplete CmdEnum = "complete"
 	CmdJobs     CmdEnum = "jobs"
+	CmdHistory  CmdEnum = "history"
 )
 
 func (c CmdEnum) IsValid() bool {
 	switch c {
-	case CmdExit, CmdEcho, CmdType, CmdPwd, CmdCd, CmdComplete, CmdJobs:
+	case CmdExit, CmdEcho, CmdType, CmdPwd, CmdCd, CmdComplete, CmdJobs, CmdHistory:
 		return true
 	default:
 		return false
@@ -49,6 +50,7 @@ type CmdManager struct {
 
 	availableIndexes *libs.SortedList
 	jobs             map[int]*job
+	commandHistory   []*Command
 }
 
 type JobStatus string
@@ -76,8 +78,10 @@ func NewCmdManager() *CmdManager {
 			string(CmdCd):       true,
 			string(CmdComplete): true,
 			string(CmdJobs):     true,
+			string(CmdHistory):  true,
 		},
 		availableIndexes: libs.NewSortedList(),
+		commandHistory:   []*Command{},
 		jobs:             make(map[int]*job),
 	}
 
@@ -98,6 +102,7 @@ func NewCmdManager() *CmdManager {
 		CmdCd:       NewCdCmd(),
 		CmdComplete: completeCmd,
 		CmdJobs:     NewJobsCmd(manager.jobs),
+		CmdHistory:  NewHistoryCmd(manager.commandHistory),
 	}
 
 	return manager
