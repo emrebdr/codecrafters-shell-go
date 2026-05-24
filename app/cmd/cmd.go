@@ -50,7 +50,7 @@ type CmdManager struct {
 
 	availableIndexes *libs.SortedList
 	jobs             map[int]*job
-	commandHistory   []*Command
+	commandHistory   *[]*Command
 }
 
 type JobStatus string
@@ -81,7 +81,7 @@ func NewCmdManager() *CmdManager {
 			string(CmdHistory):  true,
 		},
 		availableIndexes: libs.NewSortedList(),
-		commandHistory:   []*Command{},
+		commandHistory:   &[]*Command{},
 		jobs:             make(map[int]*job),
 	}
 
@@ -112,6 +112,8 @@ func (c *CmdManager) Run(allCmd []*Command) error {
 	if len(allCmd) == 0 {
 		return nil
 	}
+
+	*c.commandHistory = append(*c.commandHistory, allCmd...)
 
 	var wg sync.WaitGroup
 
