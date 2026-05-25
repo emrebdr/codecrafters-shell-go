@@ -11,11 +11,13 @@ import (
 
 type HistoryCmd struct {
 	commandList *[]*Command
+	lastAppend  int
 }
 
 func NewHistoryCmd(commandList *[]*Command) *HistoryCmd {
 	return &HistoryCmd{
 		commandList: commandList,
+		lastAppend:  0,
 	}
 }
 
@@ -30,6 +32,10 @@ func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 
 		if params[0] == "-w" {
 			return h.writeHistoryToFile(params[1])
+		}
+
+		if params[0] == "-a" {
+			return h.appendHistoryToFile(params[1])
 		}
 
 		if num, err := strconv.Atoi(params[0]); err == nil {
@@ -89,6 +95,24 @@ func (h *HistoryCmd) writeHistoryToFile(path string) error {
 		line := fmt.Sprintf("%s\n", strings.Join(allParts, " "))
 		file.Write([]byte(line))
 	}
+
+	return nil
+}
+
+func (h *HistoryCmd) appendHistoryToFile(path string) error {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+
+	for _, cmd := range (*h.commandList)[h.lastAppend:] {
+		allParts := []string{cmd.Cmd}
+		allParts = append(allParts, cmd.Params...)
+		line := fmt.Sprintf("%s\n", strings.Join(allParts, " "))
+		file.Write([]byte(line))
+	}
+
+	h.lastAppend = len(*h.commandList)
 
 	return nil
 }
