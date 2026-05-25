@@ -561,6 +561,7 @@ func (c *CmdManager) loadHistoryFileFromEnv() {
 	path := os.Getenv("HISTFILE")
 	if path != "" {
 		loadHistoryFile(path, c.commandHistory)
+		c.lastAppend = len(*c.commandHistory)
 	}
 }
 
