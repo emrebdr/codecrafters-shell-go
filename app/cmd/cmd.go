@@ -93,6 +93,7 @@ func NewCmdManager() *CmdManager {
 
 	completeCmd := NewCompleteCmd()
 	manager.completions = completeCmd.GetCompletions()
+	manager.loadHistoryFileFromEnv()
 
 	manager.cmdMapping = map[CmdEnum]Cmd{
 		CmdExit:     NewExitCmd(),
@@ -546,4 +547,11 @@ func (c *CmdManager) removeCompletedJobs() {
 	}
 
 	c.availableIndexes.Add(freeIndexes...)
+}
+
+func (c *CmdManager) loadHistoryFileFromEnv() {
+	path := os.Getenv("HISTFILE")
+	if path != "" {
+		loadHistoryFile(path, c.commandHistory)
+	}
 }

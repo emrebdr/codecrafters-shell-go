@@ -27,7 +27,7 @@ func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 
 	if len(params) > 0 {
 		if params[0] == "-r" {
-			return h.loadHistoryFile(params[1])
+			return loadHistoryFile(params[1], h.commandList)
 		}
 
 		if params[0] == "-w" {
@@ -58,7 +58,7 @@ func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 	return nil
 }
 
-func (h *HistoryCmd) loadHistoryFile(path string) error {
+func loadHistoryFile(path string, cmdList *[]*Command) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return err
@@ -73,7 +73,7 @@ func (h *HistoryCmd) loadHistoryFile(path string) error {
 			continue
 		}
 
-		*h.commandList = append(*h.commandList, commands...)
+		*cmdList = append(*cmdList, commands...)
 	}
 
 	if err := scanner.Err(); err != nil {
