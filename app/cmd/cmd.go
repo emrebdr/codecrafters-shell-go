@@ -32,11 +32,12 @@ const (
 	CmdComplete CmdEnum = "complete"
 	CmdJobs     CmdEnum = "jobs"
 	CmdHistory  CmdEnum = "history"
+	CmdDeclare  CmdEnum = "declare"
 )
 
 func (c CmdEnum) IsValid() bool {
 	switch c {
-	case CmdExit, CmdEcho, CmdType, CmdPwd, CmdCd, CmdComplete, CmdJobs, CmdHistory:
+	case CmdExit, CmdEcho, CmdType, CmdPwd, CmdCd, CmdComplete, CmdJobs, CmdHistory, CmdDeclare:
 		return true
 	default:
 		return false
@@ -80,6 +81,7 @@ func NewCmdManager() *CmdManager {
 			string(CmdComplete): true,
 			string(CmdJobs):     true,
 			string(CmdHistory):  true,
+			string(CmdDeclare):  true,
 		},
 		availableIndexes: libs.NewSortedList(),
 		commandHistory:   &[]*Command{},
@@ -106,6 +108,7 @@ func NewCmdManager() *CmdManager {
 		CmdComplete: completeCmd,
 		CmdJobs:     NewJobsCmd(manager.jobs),
 		CmdHistory:  NewHistoryCmd(manager.commandHistory),
+		CmdDeclare:  NewDeclareCmd(),
 	}
 
 	return manager
