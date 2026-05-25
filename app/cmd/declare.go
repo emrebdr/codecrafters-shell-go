@@ -11,9 +11,9 @@ type DeclareCmd struct {
 	variables map[string]string
 }
 
-func NewDeclareCmd() *DeclareCmd {
+func NewDeclareCmd(variables map[string]string) *DeclareCmd {
 	return &DeclareCmd{
-		variables: make(map[string]string),
+		variables: variables,
 	}
 }
 

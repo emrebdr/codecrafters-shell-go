@@ -53,6 +53,7 @@ type CmdManager struct {
 	jobs             map[int]*job
 	commandHistory   *[]*Command
 	lastAppend       int
+	variables        map[string]string
 }
 
 type JobStatus string
@@ -87,6 +88,7 @@ func NewCmdManager() *CmdManager {
 		commandHistory:   &[]*Command{},
 		jobs:             make(map[int]*job),
 		lastAppend:       0,
+		variables:        make(map[string]string),
 	}
 
 	arr := []int{}
@@ -108,7 +110,7 @@ func NewCmdManager() *CmdManager {
 		CmdComplete: completeCmd,
 		CmdJobs:     NewJobsCmd(manager.jobs),
 		CmdHistory:  NewHistoryCmd(manager.commandHistory),
-		CmdDeclare:  NewDeclareCmd(),
+		CmdDeclare:  NewDeclareCmd(manager.variables),
 	}
 
 	return manager
@@ -197,7 +199,28 @@ type Command struct {
 }
 
 func (c *CmdManager) Parse(cmdString string) ([]*Command, error) {
-	return Parse(cmdString)
+	commandList, err := Parse(cmdString)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, cmd := range commandList {
+		for i, param := range cmd.Params {
+			if strings.Contains(param, "$") {
+				dolarIndex := strings.Index(param, "$")
+				if dolarIndex == -1 {
+					continue
+				}
+
+				key := param[dolarIndex+1:]
+				if value, ok := c.variables[key]; ok {
+					cmd.Params[i] = fmt.Sprintf("%s%s", cmd.Params[i][:dolarIndex], value)
+				}
+			}
+		}
+	}
+
+	return commandList, err
 }
 
 func Parse(cmdString string) ([]*Command, error) {
