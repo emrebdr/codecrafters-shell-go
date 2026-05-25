@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -61,6 +62,10 @@ type JobStatus string
 const (
 	JobRunning JobStatus = "Running"
 	JobDone    JobStatus = "Done"
+)
+
+var (
+	VariableRegex = regexp.MustCompile(`\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}|\$([a-zA-Z_][a-zA-Z0-9_]*)`)
 )
 
 type job struct {
@@ -206,17 +211,22 @@ func (c *CmdManager) Parse(cmdString string) ([]*Command, error) {
 
 	for _, cmd := range commandList {
 		for i, param := range cmd.Params {
-			if strings.Contains(param, "$") {
-				dolarIndex := strings.Index(param, "$")
-				if dolarIndex == -1 {
-					continue
+			result := VariableRegex.ReplaceAllStringFunc(param, func(match string) string {
+				sub := VariableRegex.FindStringSubmatch(match)
+
+				key := sub[1]
+				if key == "" {
+					key = sub[2]
 				}
 
-				key := param[dolarIndex+1:]
-				if value, ok := c.variables[key]; ok {
-					cmd.Params[i] = fmt.Sprintf("%s%s", cmd.Params[i][:dolarIndex], value)
+				if val, ok := c.variables[key]; ok {
+					return val
 				}
-			}
+
+				return match
+			})
+
+			cmd.Params[i] = result
 		}
 	}
 
