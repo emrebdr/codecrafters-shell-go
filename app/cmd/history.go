@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -19,10 +21,13 @@ func NewHistoryCmd(commandList *[]*Command) *HistoryCmd {
 
 func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, params ...string) error {
 	result := ""
-
 	startPoint := 0
 
 	if len(params) > 0 {
+		if params[0] == "-r" {
+			return h.loadHistoryFile(params[1])
+		}
+
 		if num, err := strconv.Atoi(params[0]); err == nil {
 			startPoint = len(*h.commandList) - num
 		}
@@ -37,6 +42,31 @@ func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 
 	if result != "" {
 		_, err := fmt.Fprintf(stdout, result)
+		return err
+	}
+
+	return nil
+}
+
+func (h *HistoryCmd) loadHistoryFile(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+
+	for scanner.Scan() {
+		commands, err := Parse(scanner.Text())
+		if err != nil {
+			continue
+		}
+
+		*h.commandList = append(*h.commandList, commands...)
+	}
+
+	if err := scanner.Err(); err != nil {
 		return err
 	}
 
