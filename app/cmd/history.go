@@ -28,6 +28,10 @@ func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 			return h.loadHistoryFile(params[1])
 		}
 
+		if params[0] == "-w" {
+			return h.writeHistoryToFile(params[1])
+		}
+
 		if num, err := strconv.Atoi(params[0]); err == nil {
 			startPoint = len(*h.commandList) - num
 		}
@@ -68,6 +72,22 @@ func (h *HistoryCmd) loadHistoryFile(path string) error {
 
 	if err := scanner.Err(); err != nil {
 		return err
+	}
+
+	return nil
+}
+
+func (h *HistoryCmd) writeHistoryToFile(path string) error {
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+
+	for _, cmd := range *h.commandList {
+		allParts := []string{cmd.Cmd}
+		allParts = append(allParts, cmd.Params...)
+		line := fmt.Sprintf("%s\n", strings.Join(allParts, " "))
+		file.Write([]byte(line))
 	}
 
 	return nil
