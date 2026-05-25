@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
 type DeclareCmd struct {
@@ -30,15 +31,31 @@ func (d *DeclareCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 
 		_, err = fmt.Fprintln(stdout, msg)
 		return err
+	default:
+		return d.storeVariable(params[0])
+	}
+}
+
+func (d *DeclareCmd) printVariable(key string) (string, error) {
+	if _, ok := d.variables[key]; !ok {
+		return "", fmt.Errorf("declare: %s: not found", key)
+	}
+
+	msg := fmt.Sprintf("declare -- %s=\"%s\"", key, d.variables[key])
+	return msg, nil
+}
+
+func (d *DeclareCmd) storeVariable(variable string) error {
+	if strings.Contains(variable, "=") {
+		parts := strings.Split(variable, "=")
+
+		for i := 0; i < len(parts); i += 2 {
+			key := parts[i]
+			value := parts[i+1]
+
+			d.variables[key] = value
+		}
 	}
 
 	return nil
-}
-
-func (d *DeclareCmd) printVariable(variable string) (string, error) {
-	if _, ok := d.variables[variable]; !ok {
-		return "", fmt.Errorf("declare: %s: not found", variable)
-	}
-
-	return "", nil
 }
