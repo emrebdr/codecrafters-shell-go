@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"go/token"
 	"io"
 	"strings"
 )
@@ -32,7 +33,13 @@ func (d *DeclareCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 		_, err = fmt.Fprintln(stdout, msg)
 		return err
 	default:
-		return d.storeVariable(params[0])
+		err := d.storeVariable(params[0])
+		if err != nil {
+			_, err = fmt.Fprintln(stderr, err.Error())
+			return err
+		}
+
+		return nil
 	}
 }
 
@@ -53,7 +60,11 @@ func (d *DeclareCmd) storeVariable(variable string) error {
 			key := parts[i]
 			value := parts[i+1]
 
-			d.variables[key] = value
+			if token.IsIdentifier(key) && token.IsIdentifier(value) {
+				d.variables[key] = value
+			} else {
+				return fmt.Errorf("declare: `%s=%s': not a valid identifier", key, value)
+			}
 		}
 	}
 
