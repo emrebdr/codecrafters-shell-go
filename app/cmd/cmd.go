@@ -210,7 +210,8 @@ func (c *CmdManager) Parse(cmdString string) ([]*Command, error) {
 	}
 
 	for _, cmd := range commandList {
-		for i, param := range cmd.Params {
+		newParams := []string{}
+		for _, param := range cmd.Params {
 			result := VariableRegex.ReplaceAllStringFunc(param, func(match string) string {
 				sub := VariableRegex.FindStringSubmatch(match)
 
@@ -223,11 +224,15 @@ func (c *CmdManager) Parse(cmdString string) ([]*Command, error) {
 					return val
 				}
 
-				return match
+				return ""
 			})
 
-			cmd.Params[i] = result
+			if result != "" {
+				newParams = append(newParams, result)
+			}
 		}
+
+		cmd.Params = newParams
 	}
 
 	return commandList, err
