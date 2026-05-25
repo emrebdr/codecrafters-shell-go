@@ -51,6 +51,7 @@ type CmdManager struct {
 	availableIndexes *libs.SortedList
 	jobs             map[int]*job
 	commandHistory   *[]*Command
+	lastAppend       int
 }
 
 type JobStatus string
@@ -83,6 +84,7 @@ func NewCmdManager() *CmdManager {
 		availableIndexes: libs.NewSortedList(),
 		commandHistory:   &[]*Command{},
 		jobs:             make(map[int]*job),
+		lastAppend:       0,
 	}
 
 	arr := []int{}
@@ -115,6 +117,12 @@ func (c *CmdManager) Run(allCmd []*Command) error {
 	}
 
 	*c.commandHistory = append(*c.commandHistory, allCmd...)
+
+	for _, cmd := range allCmd {
+		if cmd.Cmd == string(CmdExit) {
+			c.appendHistoryToFileOnExit()
+		}
+	}
 
 	var wg sync.WaitGroup
 
@@ -553,5 +561,12 @@ func (c *CmdManager) loadHistoryFileFromEnv() {
 	path := os.Getenv("HISTFILE")
 	if path != "" {
 		loadHistoryFile(path, c.commandHistory)
+	}
+}
+
+func (c *CmdManager) appendHistoryToFileOnExit() {
+	path := os.Getenv("HISTFILE")
+	if path != "" {
+		appendHistoryToFile(path, c.commandHistory, &c.lastAppend)
 	}
 }

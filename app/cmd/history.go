@@ -35,7 +35,7 @@ func (h *HistoryCmd) Run(stdin io.Reader, stdout io.Writer, stderr io.Writer, pa
 		}
 
 		if params[0] == "-a" {
-			return h.appendHistoryToFile(params[1])
+			return appendHistoryToFile(params[1], h.commandList, &h.lastAppend)
 		}
 
 		if num, err := strconv.Atoi(params[0]); err == nil {
@@ -99,20 +99,20 @@ func (h *HistoryCmd) writeHistoryToFile(path string) error {
 	return nil
 }
 
-func (h *HistoryCmd) appendHistoryToFile(path string) error {
+func appendHistoryToFile(path string, cmdList *[]*Command, lastAppend *int) error {
 	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
 
-	for _, cmd := range (*h.commandList)[h.lastAppend:] {
+	for _, cmd := range (*cmdList)[*lastAppend:] {
 		allParts := []string{cmd.Cmd}
 		allParts = append(allParts, cmd.Params...)
 		line := fmt.Sprintf("%s\n", strings.Join(allParts, " "))
 		file.Write([]byte(line))
 	}
 
-	h.lastAppend = len(*h.commandList)
+	*lastAppend = len(*cmdList)
 
 	return nil
 }
